@@ -9,6 +9,7 @@
     13주차의 첫 번째 일입니다. 고치기 전에 「명세」부터 복원하세요.
 """
 import csv
+from pathlib import Path
 
 import config
 
@@ -16,7 +17,7 @@ import config
 def 읽기(경로):
     """CSV 파일을 읽어 사전 목록으로 돌려준다."""
     행들 = []
-    with open(경로, encoding="utf-8") as f:
+    with open(Path(__file__).resolve().parent / 경로, encoding="utf-8") as f:
         for 행 in csv.DictReader(f):
             행들.append(행)
     return 행들
@@ -25,7 +26,8 @@ def 읽기(경로):
 def 정제(행들, 설정):
     """쓸 수 없는 행을 걸러 내고 (날짜, 분류, 수치) 목록으로 바꾼다."""
     남김 = []
-    버림 = {"수치가 비어 있음": 0, "숫자가 아님": 0, "범위 밖": 0}
+    이미_확인한_기록 = set()
+    버림 = {"수치가 비어 있음": 0, "숫자가 아님": 0, "범위 밖": 0, "중복임": 0}
 
     for 행 in 행들:
         분류 = 행[설정["분류열"]]
@@ -45,7 +47,12 @@ def 정제(행들, 설정):
             버림["범위 밖"] += 1
             continue
 
-        남김.append((행[설정["날짜열"]], 분류, 값))
+        기록 = (행[설정["날짜열"]], 분류, 값)
+        if 기록 not in 이미_확인한_기록:
+            이미_확인한_기록.add(기록)
+            남김.append(기록)
+        else:
+            버림["중복임"] += 1
 
     return 남김, 버림
 
