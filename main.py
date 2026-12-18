@@ -3,12 +3,10 @@
 
 실행
     python3 main.py
-
-주의
-    이 코드는 어딘가 고장나 있습니다. 어디가 왜 고장났는지 찾는 것이
-    13주차의 첫 번째 일입니다. 고치기 전에 「명세」부터 복원하세요.
+    python3 main.py 배달주문
 """
 import csv
+import sys
 from pathlib import Path
 
 import config
@@ -79,7 +77,7 @@ def 표_찍기(제목, 표, 단위):
 
 
 def 분석하고_출력하기(남김, 설정):
-    """분류별 합계 · 건수 · 최댓값과 전체 평균을 화면에 찍는다."""
+    """분류별 합계 · 건수 · 최댓값과 전체 평균을 화면에 찍고 결과를 돌려준다."""
     단위 = 설정["단위"]
     결과 = 묶기(남김)
 
@@ -104,9 +102,40 @@ def 분석하고_출력하기(남김, 설정):
     else:
         print("전체 평균: 분석할 행이 없습니다")
 
+    return 결과, 합계표
+
+
+def 찾기(결과, 검색어, 단위):
+    """분류 이름으로 검색해 해당 분류의 요약만 출력한다."""
+    print()
+    if 검색어 in 결과:
+        합계, 건수, 최댓값 = 결과[검색어]
+        print("[검색 결과: %s]" % 검색어)
+        print("  합계   : %s %s" % (format(합계, ","), 단위))
+        print("  건수   : %s 건" % format(건수, ","))
+        print("  최댓값 : %s %s" % (format(최댓값, ","), 단위))
+    else:
+        print("'%s' 분류를 찾을 수 없습니다." % 검색어)
+
+
+def 내보내기(합계표, 경로="결과.csv"):
+    """분류별 합계를 새 CSV 파일로 저장한다."""
+    with open(경로, "w", encoding="utf-8-sig", newline="") as f:
+        쓰기 = csv.writer(f)
+        쓰기.writerow(["분류", "합계"])
+        for 분류, 값 in sorted(합계표.items(), key=lambda x: -x[1]):
+            쓰기.writerow([분류, 값])
+    print()
+    print("결과를 '%s' 파일로 저장했습니다." % 경로)
+
 
 def main():
-    설정 = config.설정()
+    if len(sys.argv) >= 2:
+        도메인명 = sys.argv[1]
+        설정 = config.DOMAINS[도메인명]
+    else:
+        설정 = config.설정()
+
     print("=== %s 분석 ===" % 설정["이름"])
 
     행들 = 읽기(설정["파일"])
@@ -118,8 +147,17 @@ def main():
         sum(버림.values()),
         " · ".join("%s %d" % (k, v) for k, v in 버림.items())))
 
-    분석하고_출력하기(남김, 설정)
+    결과, 합계표 = 분석하고_출력하기(남김, 설정)
+
+    # ④ 결과 내보내기 (CSV)
+    내보내기(합계표, "결과.csv")
+
+    # ③ 찾기 기능
+    검색어 = input("\n찾을 분류를 입력하세요 (건너뛰려면 Enter): ").strip()
+    if 검색어:
+        찾기(결과, 검색어, 설정["단위"])
 
 
 if __name__ == "__main__":
     main()
+
